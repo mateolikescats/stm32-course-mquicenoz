@@ -45,11 +45,9 @@
 //Last result
 static vib_result_t vib_last = {false, 0U, 0U, 0U};
 
-//Functions
-static int16_t vib_Axis(const acc_sample_t *s, uint8_t axis); //X, Y or Z of one sample
-
-void vib_Analyze(const acc_sample_t *buf, uint16_t n, uint16_t fs_hz)
+void vib_Analyze(const acc_block_t *block, uint16_t n, uint16_t fs_hz)
 {
+	const int16_t *data[3] = {block->x, block->y, block->z}; //axis 0, 1, 2
 	int16_t min[3] = {INT16_MAX, INT16_MAX, INT16_MAX};
 	int16_t max[3] = {INT16_MIN, INT16_MIN, INT16_MIN};
 	int32_t sum[3] = {0, 0, 0}; //512 x 32767 < 2^31: fits
@@ -72,7 +70,7 @@ void vib_Analyze(const acc_sample_t *buf, uint16_t n, uint16_t fs_hz)
 	{
 		for (uint8_t a = 0U; a < 3U; a++)
 		{
-			int16_t v = vib_Axis(&buf[i], a);
+			int16_t v = data[a][i];
 			min[a] = (v < min[a]) ? v : min[a];
 			max[a] = (v > max[a]) ? v : max[a];
 			sum[a] += v;
@@ -101,7 +99,7 @@ void vib_Analyze(const acc_sample_t *buf, uint16_t n, uint16_t fs_hz)
 	h = ptp / 4;
 	for (uint16_t i = 0U; i < n; i++)
 	{
-		int32_t v = vib_Axis(&buf[i], axis);
+		int32_t v = data[axis][i];
 		if (v < (mean - h))
 		{
 			below = true; //armed
@@ -129,17 +127,4 @@ void vib_Analyze(const acc_sample_t *buf, uint16_t n, uint16_t fs_hz)
 void vib_Get(vib_result_t *result)
 {
 	*result = vib_last;
-}
-
-static int16_t vib_Axis(const acc_sample_t *s, uint8_t axis)
-{
-	if (axis == 0U)
-	{
-		return s->x;
-	}
-	if (axis == 1U)
-	{
-		return s->y;
-	}
-	return s->z;
 }

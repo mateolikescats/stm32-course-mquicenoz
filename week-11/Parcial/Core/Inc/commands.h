@@ -17,7 +17,7 @@ void commands_execute(const cmd_t *cmd, char *reply, size_t reply_size);
 
 /* "acc dump": call with each full buffer. Sends the lines that fit now.
    true = not finished, keep the buffer; false = give it back (accel_Release). */
-bool commands_DumpStep(const acc_sample_t *buf);
+bool commands_DumpStep(const acc_block_t *block);
 bool commands_DumpBusy(void); /* a dump is being printed: main skips the OLED so the UART keeps up */
 
 #endif /* COMMANDS_H */

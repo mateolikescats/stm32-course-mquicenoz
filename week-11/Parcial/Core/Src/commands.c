@@ -346,7 +346,7 @@ static void cmd_acc(const cmd_t *cmd, char *reply, size_t size)
 	}
 }
 
-bool commands_DumpStep(const acc_sample_t *buf)
+bool commands_DumpStep(const acc_block_t *block)
 {
 	char text[DUMP_LINE_MAX]; //one line
 
@@ -362,7 +362,7 @@ bool commands_DumpStep(const acc_sample_t *buf)
 	while ((dump_line < ACC_BUF_LEN) && (uart2_TxFree() >= DUMP_LINE_MAX)) //only what fits now: never wait
 	{
 		(void)snprintf(text, sizeof text, "%u %d %d %d\r\n", dump_line,
-		               buf[dump_line].x, buf[dump_line].y, buf[dump_line].z);
+		               block->x[dump_line], block->y[dump_line], block->z[dump_line]); //same index in the 3 arrays
 		uart2_SendText(text);
 		dump_line++;
 	}

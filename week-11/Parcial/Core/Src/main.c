@@ -11,7 +11,7 @@
 
  - Blinky: TIM9 toggles the status LED on PH1 every 250 ms (CPU alive).
  - ADXL345: each new sample raises INT1 -> EXTI0 -> I2C1 read by interrupts
-   -> 512-sample ping-pong buffers (800 Hz). Each full buffer gives the
+   -> ping-pong buffers, one int16_t[512] array per axis (800 Hz). Each full buffer gives the
    frequency and amplitude of the vibration (vib.c).
  - OLED: date and time (DS1307 RTC), frequency, amplitude, strip mode.
  - WS2812B strip (SPI1 + DMA2): standby "axis" mode flashes LED 1/2/3 when
@@ -202,21 +202,21 @@ static void motion_Check(uint32_t now)
 static void samples_Process(void)
 {
 	static bool analysed = false; //the buffer in hand was already analysed
-	const acc_sample_t *buf = accel_GetFull(); //NULL: still filling
+	acc_block_t block; //the three axis arrays of the full buffer
 	vib_result_t v; //result
 
-	if (buf == NULL)
+	if (!accel_GetFull(&block))
 	{
-		return;
+		return; //still filling
 	}
 	if (!analysed)
 	{
-		vib_Analyze(buf, (uint16_t)ACC_BUF_LEN, adxl_GetRate()); //frequency + amplitude
+		vib_Analyze(&block, (uint16_t)ACC_BUF_LEN, adxl_GetRate()); //frequency + amplitude
 		vib_Get(&v);
 		strip_SetVib(v.valid, v.freq_x10, v.amp_mg); //only shown in "led mode vib"
 		analysed = true;
 	}
-	if (!commands_DumpStep(buf)) //false: no dump, or dump finished
+	if (!commands_DumpStep(&block)) //false: no dump, or dump finished
 	{
 		accel_Release(); //buffer back to the sampler
 		analysed = false; //the next one is new

@@ -23,7 +23,7 @@ typedef struct
 	uint8_t axis;      /* 0 = X, 1 = Y, 2 = Z: the axis that moves the most */
 } vib_result_t;
 
-void vib_Analyze(const acc_sample_t *buf, uint16_t n, uint16_t fs_hz); /* stores the result */
+void vib_Analyze(const acc_block_t *block, uint16_t n, uint16_t fs_hz); /* stores the result */
 void vib_Get(vib_result_t *result); /* last result */
 
 #endif /* VIB_H */

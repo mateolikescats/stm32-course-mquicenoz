@@ -19,10 +19,18 @@
    I2C1_EV_IRQHandler x ~10 (START, address, register, RESTART, 6 bytes)
       |  reading X0..Z1 clears DATA_READY: INT1 goes low again
       v
-   HAL_I2C_MemRxCpltCallback -> sample stored in buf[fill][pos]
+   HAL_I2C_MemRxCpltCallback -> acc_x/y/z[fill][pos]
 
  The main loop is free all that time: the OLED (93 ms blocking) does not
  lose samples, because 93 ms = 75 samples << 512.
+
+ ***ARRAYS: one per axis, int16_t
+
+   acc_x[2][512]   acc_y[2][512]   acc_z[2][512]      ([buffer A/B][sample])
+
+   int16_t because the ADXL345 gives each axis as a signed 16-bit value
+   (two's complement, X0 = low byte, X1 = high byte). Signed: the
+   acceleration can point both ways. 3 axes x 2 buffers x 512 x 2 B = 6 KB.
 
  ***PING-PONG (same rule as the USART2 reception)
 
@@ -69,8 +77,10 @@
 #define ACC_STOP_WAIT_MS 5U //a 6-byte read takes ~0.25 ms
 #define ACC_RATE_WINDOW  1000U //measure the real rate over 1 s
 
-//Buffers (6 KB in RAM: 2 x 512 x 3 x 2 bytes)
-static acc_sample_t acc_buf[2][ACC_BUF_LEN]; //A = 0, B = 1
+//Buffers (6 KB in RAM: 3 axes x 2 buffers x 512 x 2 bytes). [0] = A, [1] = B
+static int16_t acc_x[2][ACC_BUF_LEN]; //X axis, raw counts
+static int16_t acc_y[2][ACC_BUF_LEN]; //Y axis
+static int16_t acc_z[2][ACC_BUF_LEN]; //Z axis
 static volatile bool acc_ready[2] = {false, false}; //who owns each buffer (see above)
 static volatile uint8_t acc_fill = 0U; //buffer the sampler is filling
 static volatile uint16_t acc_pos = 0U; //next position in it
@@ -178,13 +188,16 @@ void accel_Poll(void)
 }
 
 //Buffers (main loop side)
-const acc_sample_t *accel_GetFull(void)
+bool accel_GetFull(acc_block_t *block)
 {
 	if (!acc_ready[acc_read_index])
 	{
-		return NULL; //still being filled
+		return false; //still being filled
 	}
-	return acc_buf[acc_read_index];
+	block->x = acc_x[acc_read_index]; //the three arrays of the same buffer
+	block->y = acc_y[acc_read_index];
+	block->z = acc_z[acc_read_index];
+	return true;
 }
 
 void accel_Release(void)
@@ -299,7 +312,9 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
 	}
 	else
 	{
-		acc_buf[acc_fill][acc_pos] = s;
+		acc_x[acc_fill][acc_pos] = s.x; //one value in each axis array
+		acc_y[acc_fill][acc_pos] = s.y;
+		acc_z[acc_fill][acc_pos] = s.z;
 		acc_pos++;
 		if (acc_pos >= ACC_BUF_LEN) //buffer full
 		{
